@@ -1,5 +1,6 @@
 import re
 import shutil
+import base64
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
@@ -73,9 +74,10 @@ def markdown_to_html(body: str, photo_map: dict, video_map: dict, naver_map_url:
     return "\n".join(result)
 
 
-def copy_media_to_output(photo_order, video_order, input_dir, output_photos_dir) -> tuple[dict, dict]:
+def copy_media_to_output(photo_order, video_order, input_dir, output_photos_dir) -> tuple[dict, dict, dict]:
     output_photos_dir.mkdir(exist_ok=True)
-    photo_map = {}
+    photo_map = {}      # {번호: 파일경로} — 다운로드용
+    photo_b64_map = {}  # {번호: base64 data URI} — HTML 미리보기용
     video_map = {}
 
     for i, filename in enumerate(photo_order, start=1):
@@ -90,6 +92,12 @@ def copy_media_to_output(photo_order, video_order, input_dir, output_photos_dir)
         shutil.copy2(src, dst)
         photo_map[i] = f"photos/{i:02d}_{filename}"
 
+        # base64 인코딩 (HTML 미리보기 자체 포함용)
+        ext = src.suffix.lower().lstrip(".")
+        mime = "image/jpeg" if ext in ("jpg", "jpeg") else f"image/{ext}"
+        b64 = base64.b64encode(src.read_bytes()).decode()
+        photo_b64_map[i] = f"data:{mime};base64,{b64}"
+
     for i, filename in enumerate(video_order or [], start=1):
         src = input_dir / filename
         if not src.exists():
@@ -98,7 +106,7 @@ def copy_media_to_output(photo_order, video_order, input_dir, output_photos_dir)
         shutil.copy2(src, dst)
         video_map[i] = f"photos/video_{i:02d}_{filename}"
 
-    return photo_map, video_map
+    return photo_map, photo_b64_map, video_map
 
 
 def save_draft(post: dict, output_dir: Path, place_name: str, input_dir: Path = None) -> dict:
@@ -114,10 +122,10 @@ def save_draft(post: dict, output_dir: Path, place_name: str, input_dir: Path = 
     thumbnail = post.get("thumbnail", "")
     char_count = post.get("char_count", len(body))
 
-    photo_map, video_map = {}, {}
+    photo_map, photo_b64_map, video_map = {}, {}, {}
     if input_dir:
         photos_dir = output_dir / "photos"
-        photo_map, video_map = copy_media_to_output(photo_order, video_order, input_dir, photos_dir)
+        photo_map, photo_b64_map, video_map = copy_media_to_output(photo_order, video_order, input_dir, photos_dir)
 
     # 1. 텍스트 (붙여넣기용)
     naver_map_url = f"https://map.naver.com/v5/search/{quote(place_name)}"
@@ -210,7 +218,7 @@ def save_draft(post: dict, output_dir: Path, place_name: str, input_dir: Path = 
 <h1>{title}</h1>
 
 <div class="body-content">
-{markdown_to_html(body, photo_map, video_map, naver_map_url)}
+{markdown_to_html(body, photo_b64_map, video_map, naver_map_url)}
 </div>
 
 <div class="tags">
