@@ -6,6 +6,37 @@ from config import GOOGLE_API_KEY, MIN_CHARS, KEYWORD_REPEAT_MIN, KEYWORD_REPEAT
 
 SUPPORTED_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
 
+TONE_PROMPTS = {
+    "🔥 활발한 블로거": """
+## 말투 스타일 (매우 중요)
+- 친근하고 신나는 말투로 작성 ("진짜 대박이었어요!", "솔직히 이건 찐이에요", "여기 안 오면 손해!")
+- 감탄사와 강조 표현 자주 사용 ("대박", "완전", "진짜", "꿀맛", "미쳤다")
+- 독자에게 직접 말 거는 느낌 ("혹시 모르셨죠?", "꼭 드셔보세요!", "이거 꿀팁임!")
+- 내돈내산 솔직 후기 느낌 강조
+- 짧고 임팩트 있는 문장과 긴 문장을 적절히 섞기
+- 실용 정보 강조 (가격, 웨이팅, 주차 등)
+""",
+    "🌸 감성 블로거": """
+## 말투 스타일 (매우 중요)
+- 감성적이고 시적인 표현 사용 ("빛이 스며드는 창가에서", "한 입 베어무는 순간 기억에 남을 것 같은")
+- 음식과 공간의 분위기를 섬세하게 묘사
+- 여운이 남는 마무리 문장
+- 과하지 않은 잔잔한 감동 전달
+- 사진 속 장면을 글로 생생하게 그려내는 묘사
+- 독자가 실제로 그 자리에 있는 듯한 몰입감
+""",
+    "📋 정보형": """
+## 말투 스타일 (매우 중요)
+- 깔끔하고 명확한 정보 전달 위주
+- 가격, 영업시간, 웨이팅, 주차, 예약 여부 등 실용 정보 상세히 포함
+- 메뉴별 특징과 추천 조합 구체적으로 안내
+- 불필요한 감탄사 없이 핵심만 전달
+- 방문 전 알면 좋은 팁 정리 형식으로 제공
+- 장단점을 객관적으로 기술
+""",
+}
+
+
 def load_images(image_paths: list[Path]) -> list:
     images = []
     for path in image_paths:
@@ -31,6 +62,7 @@ def generate_blog_post(
     extra_info: str = "",
     address: str = "",
     api_key: str = None,
+    tone: str = "🔥 활발한 블로거",
 ) -> dict:
     if len(keywords) < KEYWORDS_IN_TITLE:
         raise ValueError(f"키워드를 {KEYWORDS_IN_TITLE}개 이상 입력해주세요.")
@@ -45,8 +77,12 @@ def generate_blog_post(
     photo_list_str = "\n".join(f"{i+1}. {n}" for i, n in enumerate(photo_names))
     video_list_str = "\n".join(f"{i+1}. {n}" for i, n in enumerate(video_names)) if video_names else "없음"
 
-    prompt = f"""당신은 네이버 블로그 SEO 전문가입니다.
+    tone_guide = TONE_PROMPTS.get(tone, TONE_PROMPTS["🔥 활발한 블로거"])
+
+    prompt = f"""당신은 네이버 블로그 SEO 전문가이자 인기 블로거입니다.
 주어진 사진과 정보를 바탕으로 네이버 상위 노출에 최적화된 블로그 포스팅 초안을 작성합니다.
+
+{tone_guide}
 
 ## 반드시 지켜야 할 규칙
 
